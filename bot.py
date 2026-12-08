@@ -2,7 +2,7 @@ import os
 from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
 
-TOKEN = os.getenv("9174109815:AAFXb_GSkZ60pyB79EO8v1tcyHJVeoHPI0k")
+TOKEN ="9174109815:AAFXb_GSkZ60pyB79EO8v1tcyHJVeoHPI0k"
 
 ADMIN_ID = 8857753587
 
