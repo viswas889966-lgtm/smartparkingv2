@@ -1,23 +1,14 @@
 import os
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
-from telegram.ext import Application, CommandHandler, CallbackQueryHandler, ContextTypes
+from telegram import Update
+from telegram.ext import Application, CommandHandler
 
-TOKEN ="9174109815:AAFXb_GSkZ60pyB79EO8v1tcyHJVeoHPI0k"
+TOKEN = os.getenv("BOT_TOKEN")
 
-ADMIN_ID = 8857753587
+async def start(update: Update, context):
+    await update.message.reply_text("Hello! Smart Parking Bot is working.")
 
-parking_data = {
-    "Tirupati": {
-        "Railway Station": {"total": 100, "occupied": 72},
-        "Bus Stand": {"total": 80, "occupied": 50},
-        "Airport": {"total": 60, "occupied": 30}
-    },
-    "Bangalore": {
-        "Railway Station": {"total": 120, "occupied": 90},
-        "Bus Stand": {"total": 100, "occupied": 60}
-    },
-    "Hyderabad": {
-        "Railway Station": {"total": 150, "occupied": 100},
-        "Bus Stand": {"total": 100, "occupied": 70}
-    }
-}
+app = Application.builder().token(TOKEN).build()
+
+app.add_handler(CommandHandler("start", start))
+
+app.run_polling()
