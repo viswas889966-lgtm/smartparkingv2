@@ -1,13 +1,13 @@
 import os
 import random
 
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
     Application,
     CommandHandler,
     CallbackQueryHandler,
-    ConversationHandler,
     MessageHandler,
+    ConversationHandler,
     ContextTypes,
     filters,
 )
@@ -15,7 +15,7 @@ from telegram.ext import (
 TOKEN = os.getenv("BOT_TOKEN")
 ADMIN_ID =8857753587
 
-CITY, LOCATION, NAME, VEHICLE = range(4)
+CITY, LOCATION, NAME = range(3)
 
 cities = ["Tirupati", "Bangalore", "Hyderabad"]
 
@@ -36,7 +36,7 @@ slots = {
     "A6": True,
     "A7": False,
     "A8": True,
-    "A9": True,
+    "A9": True
 }
 
 
@@ -62,12 +62,12 @@ async def city_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["city"] = city
 
     keyboard = [
-        [InlineKeyboardButton(loc, callback_data=f"loc:{loc}")]
-        for loc in locations
+        [InlineKeyboardButton(place, callback_data=f"loc:{place}")]
+        for place in locations
     ]
 
     await query.edit_message_text(
-        f"🏙 City: {city}\n\n📍 Select Location",
+        f"🏙 Selected City: {city}\n\n📍 Select Location",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
@@ -93,7 +93,9 @@ async def location_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
             ])
 
     await query.edit_message_text(
-        "🟢 Available\n🔴 Occupied\n\nSelect an Available Slot",
+        f"📍 {location}\n\n"
+        f"🟢 Available Slots\n"
+        f"Choose a Slot",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
@@ -112,46 +114,34 @@ async def slot_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
         f"✅ Slot {slot} Selected\n\n👤 Enter Your Name:"
     )
 
-    return VEHICLE
+    return NAME
 
 
 async def get_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    context.user_data["name"] = update.message.text
-
-    await update.message.reply_text(
-        "🚗 Enter Vehicle Number:"
-    )
-
-    return VEHICLE
-
-
-async def get_vehicle(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    vehicle = update.message.text
+    name = update.message.text
 
     city = context.user_data["city"]
     location = context.user_data["location"]
     slot = context.user_data["slot"]
-    name = context.user_data["name"]
 
     code = f"SPK-{random.randint(1000,9999)}"
 
     slots[slot] = False
 
     pass_text = f"""
-🎫 SMART PARKING PASS
+✅ RESERVATION SUCCESSFUL
 
 👤 Name: {name}
-🚗 Vehicle: {vehicle}
 
 🏙 City: {city}
-📍 Location: {location}
+📍 Area: {location}
 
 🅿 Slot: {slot}
 
-🔑 Pass Code:
+🎟 Reservation ID:
 {code}
 
-✅ Reservation Confirmed
+✅ Show this pass at the gate
 """
 
     await update.message.reply_text(pass_text)
@@ -159,14 +149,14 @@ async def get_vehicle(update: Update, context: ContextTypes.DEFAULT_TYPE):
     admin_text = f"""
 🚗 NEW RESERVATION
 
-Name: {name}
-Vehicle: {vehicle}
+👤 Name: {name}
 
-City: {city}
-Location: {location}
-Slot: {slot}
+🏙 City: {city}
+📍 Area: {location}
 
-Code: {code}
+🅿 Slot: {slot}
+
+🎟 ID: {code}
 """
 
     await context.bot.send_message(
@@ -186,33 +176,20 @@ def main():
     app = Application.builder().token(TOKEN).build()
 
     conv_handler = ConversationHandler(
-        entry_points=[
-            CommandHandler("start", start)
-        ],
+        entry_points=[CommandHandler("start", start)],
         states={
             CITY: [
-                CallbackQueryHandler(
-                    city_selected,
-                    pattern="^city:"
-                )
+                CallbackQueryHandler(city_selected, pattern="^city:")
             ],
             LOCATION: [
-                CallbackQueryHandler(
-                    location_selected,
-                    pattern="^loc:"
-                )
+                CallbackQueryHandler(location_selected, pattern="^loc:")
             ],
             NAME: [
-                CallbackQueryHandler(
-                    slot_selected,
-                    pattern="^slot:"
-                )
-            ],
-            VEHICLE: [
+                CallbackQueryHandler(slot_selected, pattern="^slot:"),
                 MessageHandler(
                     filters.TEXT & ~filters.COMMAND,
                     get_name
-                )
+                ),
             ],
         },
         fallbacks=[
@@ -221,13 +198,6 @@ def main():
     )
 
     app.add_handler(conv_handler)
-
-    app.add_handler(
-        MessageHandler(
-            filters.TEXT & ~filters.COMMAND,
-            get_vehicle
-        )
-    )
 
     print("Smart Parking Bot Running...")
     app.run_polling()
