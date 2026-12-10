@@ -13,30 +13,42 @@ from telegram.ext import (
 )
 
 TOKEN = os.getenv("BOT_TOKEN")
-ADMIN_ID =8857753587
+ADMIN_ID = 8857753587
 
 CITY, LOCATION, NAME = range(3)
 
-cities = ["Tirupati", "Bangalore", "Hyderabad"]
-
-locations = [
-    "Mall",
-    "College",
-    "Hospital",
-    "Railway Station",
-    "Bus Stand"
+cities = [
+    "Tirupati",
+    "Bangalore",
+    "Hyderabad"
 ]
 
-slots = {
-    "A1": True,
-    "A2": True,
-    "A3": False,
-    "A4": True,
-    "A5": False,
-    "A6": True,
-    "A7": False,
-    "A8": True,
-    "A9": True
+location_slots = {
+    "Mall": {
+        "A1": True,
+        "A2": True,
+        "A3": False
+    },
+    "College": {
+        "B1": True,
+        "B2": False,
+        "B3": True
+    },
+    "Hospital": {
+        "C1": True,
+        "C2": False,
+        "C3": False
+    },
+    "Railway Station": {
+        "D1": True,
+        "D2": True,
+        "D3": False
+    },
+    "Bus Stand": {
+        "E1": True,
+        "E2": False,
+        "E3": True
+    }
 }
 
 
@@ -63,11 +75,11 @@ async def city_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     keyboard = [
         [InlineKeyboardButton(place, callback_data=f"loc:{place}")]
-        for place in locations
+        for place in location_slots.keys()
     ]
 
     await query.edit_message_text(
-        f"🏙 Selected City: {city}\n\n📍 Select Location",
+        f"🏙 City Selected: {city}\n\n📍 Select Parking Area",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
@@ -79,11 +91,15 @@ async def location_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.answer()
 
     location = query.data.split(":")[1]
+
     context.user_data["location"] = location
+
+    slot_data = location_slots[location]
 
     keyboard = []
 
-    for slot, available in slots.items():
+    for slot, available in slot_data.items():
+
         if available:
             keyboard.append([
                 InlineKeyboardButton(
@@ -95,7 +111,7 @@ async def location_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.edit_message_text(
         f"📍 {location}\n\n"
         f"🟢 Available Slots\n"
-        f"Choose a Slot",
+        f"Select A Slot",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
@@ -118,18 +134,19 @@ async def slot_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def get_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
+
     name = update.message.text
 
     city = context.user_data["city"]
     location = context.user_data["location"]
     slot = context.user_data["slot"]
 
-    code = f"SPK-{random.randint(1000,9999)}"
+    pass_id = f"SP{random.randint(10000,99999)}"
 
-    slots[slot] = False
+    location_slots[location][slot] = False
 
-    pass_text = f"""
-✅ RESERVATION SUCCESSFUL
+    pass_message = f"""
+✅ Reservation Successful
 
 👤 Name: {name}
 
@@ -139,14 +156,14 @@ async def get_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
 🅿 Slot: {slot}
 
 🎟 Reservation ID:
-{code}
+{pass_id}
 
 ✅ Show this pass at the gate
 """
 
-    await update.message.reply_text(pass_text)
+    await update.message.reply_text(pass_message)
 
-    admin_text = f"""
+    admin_message = f"""
 🚗 NEW RESERVATION
 
 👤 Name: {name}
@@ -156,52 +173,4 @@ async def get_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 🅿 Slot: {slot}
 
-🎟 ID: {code}
-"""
-
-    await context.bot.send_message(
-        chat_id=ADMIN_ID,
-        text=admin_text
-    )
-
-    return ConversationHandler.END
-
-
-async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    await update.message.reply_text("❌ Booking Cancelled")
-    return ConversationHandler.END
-
-
-def main():
-    app = Application.builder().token(TOKEN).build()
-
-    conv_handler = ConversationHandler(
-        entry_points=[CommandHandler("start", start)],
-        states={
-            CITY: [
-                CallbackQueryHandler(city_selected, pattern="^city:")
-            ],
-            LOCATION: [
-                CallbackQueryHandler(location_selected, pattern="^loc:")
-            ],
-            NAME: [
-                CallbackQueryHandler(slot_selected, pattern="^slot:"),
-                MessageHandler(
-                    filters.TEXT & ~filters.COMMAND,
-                    get_name
-                ),
-            ],
-        },
-        fallbacks=[
-            CommandHandler("cancel", cancel)
-        ],
-    )
-
-    app.add_handler(conv_handler)
-
-    print("Smart Parking Bot Running...")
-    app.run_polling()
-
-
-if __name__ == "__main__":
-    main()
+🎟 ID: {pass_id
