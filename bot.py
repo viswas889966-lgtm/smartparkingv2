@@ -1,7 +1,12 @@
 import os
 import random
 
-from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
+from telegram import (
+    Update,
+    InlineKeyboardButton,
+    InlineKeyboardMarkup,
+)
+
 from telegram.ext import (
     Application,
     CommandHandler,
@@ -13,7 +18,7 @@ from telegram.ext import (
 )
 
 TOKEN = os.getenv("BOT_TOKEN")
-ADMIN_ID = 8857753587
+ADMIN_ID =8857753587
 
 CITY, LOCATION, NAME = range(3)
 
@@ -23,43 +28,25 @@ cities = [
     "Hyderabad"
 ]
 
-location_slots = {
-    "Mall": {
-        "A1": True,
-        "A2": True,
-        "A3": False
-    },
-    "College": {
-        "B1": True,
-        "B2": False,
-        "B3": True
-    },
-    "Hospital": {
-        "C1": True,
-        "C2": False,
-        "C3": False
-    },
-    "Railway Station": {
-        "D1": True,
-        "D2": True,
-        "D3": False
-    },
-    "Bus Stand": {
-        "E1": True,
-        "E2": False,
-        "E3": True
-    }
-}
+locations = [
+    "Mall",
+    "College",
+    "Hospital",
+    "Railway Station",
+    "Bus Stand"
+]
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    keyboard = [
-        [InlineKeyboardButton(city, callback_data=f"city:{city}")]
-        for city in cities
-    ]
+    keyboard = []
+
+    for city in cities:
+        keyboard.append(
+            [InlineKeyboardButton(city, callback_data=f"city:{city}")]
+        )
 
     await update.message.reply_text(
-        "🚗 Welcome to Smart Parking Bot\n\n🏙 Select Your City",
+        "🏙 Select Your City",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
@@ -71,15 +58,18 @@ async def city_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await query.answer()
 
     city = query.data.split(":")[1]
+
     context.user_data["city"] = city
 
-    keyboard = [
-        [InlineKeyboardButton(place, callback_data=f"loc:{place}")]
-        for place in location_slots.keys()
-    ]
+    keyboard = []
+
+    for place in locations:
+        keyboard.append(
+            [InlineKeyboardButton(place, callback_data=f"loc:{place}")]
+        )
 
     await query.edit_message_text(
-        f"🏙 City Selected: {city}\n\n📍 Select Parking Area",
+        "📍 Select Parking Area",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
@@ -94,24 +84,20 @@ async def location_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     context.user_data["location"] = location
 
-    slot_data = location_slots[location]
-
-    keyboard = []
-
-    for slot, available in slot_data.items():
-
-        if available:
-            keyboard.append([
-                InlineKeyboardButton(
-                    f"🟢 {slot}",
-                    callback_data=f"slot:{slot}"
-                )
-            ])
+    keyboard = [
+        [
+            InlineKeyboardButton("🟢 Slot A1", callback_data="slot:A1")
+        ],
+        [
+            InlineKeyboardButton("🟢 Slot A2", callback_data="slot:A2")
+        ],
+        [
+            InlineKeyboardButton("🟢 Slot A3", callback_data="slot:A3")
+        ]
+    ]
 
     await query.edit_message_text(
-        f"📍 {location}\n\n"
-        f"🟢 Available Slots\n"
-        f"Select A Slot",
+        f"✅ {location}\n\nChoose Available Slot",
         reply_markup=InlineKeyboardMarkup(keyboard)
     )
 
@@ -134,43 +120,104 @@ async def slot_selected(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 async def get_name(update: Update, context: ContextTypes.DEFAULT_TYPE):
-
     name = update.message.text
 
     city = context.user_data["city"]
     location = context.user_data["location"]
     slot = context.user_data["slot"]
 
-    pass_id = f"SP{random.randint(10000,99999)}"
+    reservation_id = f"SP{random.randint(10000,99999)}"
 
-    location_slots[location][slot] = False
-
-    pass_message = f"""
+    pass_text = f"""
 ✅ Reservation Successful
 
 👤 Name: {name}
 
 🏙 City: {city}
+
 📍 Area: {location}
 
 🅿 Slot: {slot}
 
-🎟 Reservation ID:
-{pass_id}
+🎫 Reservation ID:
+{reservation_id}
 
 ✅ Show this pass at the gate
 """
 
-    await update.message.reply_text(pass_message)
+    await update.message.reply_text(pass_text)
 
-    admin_message = f"""
+    await context.bot.send_message(
+        chat_id=ADMIN_ID,
+        text=f"""
 🚗 NEW RESERVATION
 
-👤 Name: {name}
+Name: {name}
+City: {city}
+Area: {location}
+Slot: {slot}
 
-🏙 City: {city}
-📍 Area: {location}
+ID: {reservation_id}
+"""
+    )
 
-🅿 Slot: {slot}
+    return ConversationHandler.END
 
-🎟 ID: {pass_id
+
+async def cancel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("Cancelled")
+    return ConversationHandler.END
+
+
+def main():
+
+    app = Application.builder().token(TOKEN).build()
+
+    conv_handler = ConversationHandler(
+        entry_points=[
+            CommandHandler("start", start)
+        ],
+
+        states={
+
+            CITY: [
+                CallbackQueryHandler(
+                    city_selected,
+                    pattern="^city:"
+                )
+            ],
+
+            LOCATION: [
+                CallbackQueryHandler(
+                    location_selected,
+                    pattern="^loc:"
+                )
+            ],
+
+            NAME: [
+                CallbackQueryHandler(
+                    slot_selected,
+                    pattern="^slot:"
+                ),
+
+                MessageHandler(
+                    filters.TEXT & ~filters.COMMAND,
+                    get_name
+                )
+            ]
+
+        },
+
+        fallbacks=[
+            CommandHandler("cancel", cancel)
+        ]
+    )
+
+    app.add_handler(conv_handler)
+
+    print("Smart Parking Bot Running...")
+    app.run_polling()
+
+
+if __name__ == "__main__":
+    main()
